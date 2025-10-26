@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Library Management Dashboard</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load an icon library (Lucide icons) -->
+    <!-- 
+      FIX: Removed the incorrect 'lucide-react.js' script.
+      FIX: Replaced 'lucide-icons.min.js' with the correct 'lucide@latest' script.
+      This ensures the global 'lucide' object is available.
+    -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Use Inter font */
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Custom scrollbar for aesthetics */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1f2937; /* bg-gray-800 */
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #4b5563; /* bg-gray-600 */
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #6b7280; /* bg-gray-500 */
+        }
+        /* Style for the modal backdrop */
+        .modal-backdrop {
+            background-color: rgba(0, 0, 0, 0.5);
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen p-4 md:p-8">
+    <div class="container mx-auto max-w-7xl">
+        <!-- Header -->
+        <header class="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
+            <h1 class="text-3xl font-bold text-white">Library Management Dashboard</h1>
+            <button id="addBookBtn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg shadow-md transition-all duration-300 flex items-center gap-2">
+                <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                Add New Book
+            </button>
+        </header>
+
+        <!-- Search and Filter Bar -->
+        <div class="mb-6 p-4 bg-gray-800 rounded-lg shadow-lg">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <input type="text" id="searchInput" placeholder="Search by title, author, or ISBN..." class="w-full p-3 bg-gray-700 text-gray-100 rounded-lg border border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <select id="statusFilter" class="w-full p-3 bg-gray-700 text-gray-100 rounded-lg border border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="all">All Statuses</option>
+                    <option value="Available">Available</option>
+                    <option value="Checked Out">Checked Out</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Book List Grid -->
+        <div id="bookList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            <!-- Book cards will be dynamically inserted here -->
+        </div>
+
+        <!-- Empty State Message -->
+        <div id="emptyState" class="hidden text-center text-gray-400 mt-20">
+            <i data-lucide="book-open" class="w-16 h-16 mx-auto mb-4"></i>
+            <h2 class="text-2xl font-semibold">No books found</h2>
+            <p class="mt-2">Your library is empty or no books match your search.</p>
+        </div>
+    </div>
+
+    <!-- Add/Edit Book Modal -->
+    <div id="bookModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop hidden">
+        <div class="bg-gray-800 rounded-lg shadow-2xl w-full max-w-md overflow-hidden">
+            <div class="flex justify-between items-center p-4 border-b border-gray-700">
+                <h2 id="modalTitle" class="text-xl font-semibold">Add New Book</h2>
+                <button id="closeModalBtn" class="text-gray-400 hover:text-white">
+                    <i data-lucide="x" class="w-6 h-6"></i>
+                </button>
+            </div>
+            <form id="bookForm" class="p-6 space-y-4">
+                <!-- Hidden input to store book ID for editing -->
+                <input type="hidden" id="bookId">
+                <div>
+                    <label for="title" class="block text-sm font-medium text-gray-300 mb-1">Title</label>
+                    <input type="text" id="title" class="w-full p-3 bg-gray-700 text-gray-100 rounded-lg border border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                </div>
+                <div>
+                    <label for="author" class="block text-sm font-medium text-gray-300 mb-1">Author</label>
+                    <input type="text" id="author" class="w-full p-3 bg-gray-700 text-gray-100 rounded-lg border border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                </div>
+                <div>
+                    <label for="isbn" class="block text-sm font-medium text-gray-300 mb-1">ISBN</label>
+                    <input type="text" id="isbn" class="w-full p-3 bg-gray-700 text-gray-100 rounded-lg border border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                </div>
+                <div>
+                    <label for="year" class="block text-sm font-medium text-gray-300 mb-1">Year</label>
+                    <input type="number" id="year" class="w-full p-3 bg-gray-700 text-gray-100 rounded-lg border border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                </div>
+                <div>
+                    <label for="status" class="block text-sm font-medium text-gray-300 mb-1">Status</label>
+                    <select id="status" class="w-full p-3 bg-gray-700 text-gray-100 rounded-lg border border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                        <option value="Available">Available</option>
+                        <option value="Checked Out">Checked Out</option>
+                    </select>
+                </div>
+                <div class="flex justify-end gap-4 pt-4">
+                    <button type="button" id="cancelModalBtn" class="bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded-lg shadow-md transition-all duration-300">Cancel</button>
+                    <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg shadow-md transition-all duration-300">Save Book</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Custom Alert/Message Box -->
+    <div id="messageBox" class="fixed bottom-4 right-4 z-50 bg-green-600 text-white py-3 px-5 rounded-lg shadow-xl opacity-0 transition-all duration-500 translate-x-10">
+        <p id="messageText"></p>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Initialize Lucide icons
+            // This call should now work as 'lucide' will be defined.
+            lucide.createIcons();
+
+            // --- STATE (Simulated Database) ---
+            let books = [
+                { id: '1', title: 'The Great Gatsby', author: 'F. Scott Fitzgerald', isbn: '9780743273565', year: 1925, status: 'Available' },
+                { id: '2', title: '1984', author: 'George Orwell', isbn: '9780451524935', year: 1949, status: 'Checked Out' },
+                { id: '3', title: 'To Kill a Mockingbird', author: 'Harper Lee', isbn: '9780061120084', year: 1960, status: 'Available' },
+                { id: '4', title: 'Dune', author: 'Frank Herbert', isbn: '9780441013593', year: 1965, status: 'Available' },
+            ];
+
+            // --- DOM Elements ---
+            const bookList = document.getElementById('bookList');
+            const emptyState = document.getElementById('emptyState');
+            const searchInput = document.getElementById('searchInput');
+            const statusFilter = document.getElementById('statusFilter');
+
+            // Modal Elements
+            const modal = document.getElementById('bookModal');
+            const addBookBtn = document.getElementById('addBookBtn');
+            const closeModalBtn = document.getElementById('closeModalBtn');
+            const cancelModalBtn = document.getElementById('cancelModalBtn');
+            const bookForm = document.getElementById('bookForm');
+            const modalTitle = document.getElementById('modalTitle');
+            const bookIdInput = document.getElementById('bookId');
+            const titleInput = document.getElementById('title');
+            const authorInput = document.getElementById('author');
+            const isbnInput = document.getElementById('isbn');
+            const yearInput = document.getElementById('year');
+            const statusInput = document.getElementById('status');
+            
+            // Message Box Elements
+            const messageBox = document.getElementById('messageBox');
+            const messageText = document.getElementById('messageText');
+
+            // --- FUNCTIONS ---
+
+            /**
+             * Renders the book list based on current filters.
+             * This function handles the "Read" part of CRUD.
+             */
+            function renderBooks() {
+                const searchTerm = searchInput.value.toLowerCase();
+                const filterStatus = statusFilter.value;
+
+                // Filter books based on search and status
+                const filteredBooks = books.filter(book => {
+                    const matchesSearch = book.title.toLowerCase().includes(searchTerm) ||
+                                          book.author.toLowerCase().includes(searchTerm) ||
+                                          book.isbn.toLowerCase().includes(searchTerm);
+                    
+                    const matchesStatus = (filterStatus === 'all') || (book.status === filterStatus);
+                    
+                    return matchesSearch && matchesStatus;
+                });
+                
+                // Clear current list
+                bookList.innerHTML = '';
+
+                // Display empty state if no books
+                if (filteredBooks.length === 0) {
+                    emptyState.classList.remove('hidden');
+                    bookList.classList.add('hidden');
+                } else {
+                    emptyState.classList.add('hidden');
+                    bookList.classList.remove('hidden');
+                }
+
+                // Create and append book cards
+                filteredBooks.forEach(book => {
+                    const statusColor = book.status === 'Available' ? 'text-green-400' : 'text-yellow-400';
+                    const card = `
+                        <div class="bg-gray-800 rounded-lg shadow-lg overflow-hidden transition-all duration-300 hover:shadow-xl hover:scale-[1.02]">
+                            <div class="p-5">
+                                <h3 class="text-xl font-semibold mb-2">${book.title}</h3>
+                                <p class="text-gray-400 mb-1">by ${book.author}</p>
+                                <p class="text-gray-500 text-sm mb-3">ISBN: ${book.isbn} | Year: ${book.year}</p>
+                                <p class="text-sm font-medium mb-4">Status: <span class="${statusColor}">${book.status}</span></p>
+                                
+                                <div class="flex justify-end gap-3">
+                                    <button data-id="${book.id}" class="edit-btn text-blue-400 hover:text-blue-300 transition-colors duration-300 p-2 rounded-lg flex items-center gap-1">
+                                        <i data-lucide="edit" class="w-4 h-4"></i> Edit
+                                    </button>
+                                    <button data-id="${book.id}" class="delete-btn text-red-400 hover:text-red-300 transition-colors duration-300 p-2 rounded-lg flex items-center gap-1">
+                                        <i data-lucide="trash-2" class="w-4 h-4"></i> Delete
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    bookList.innerHTML += card;
+                });
+                
+                // Re-initialize icons for new elements
+                lucide.createIcons();
+            }
+            
+            /**
+             * Shows a custom message to the user.
+             * @param {string} message - The text to display.
+             * @param {string} type - 'success' or 'error'.
+             */
+            function showMessage(message, type = 'success') {
+                messageText.textContent = message;
+                messageBox.classList.remove('bg-green-600', 'bg-red-600');
+                
+                if (type === 'success') {
+                    messageBox.classList.add('bg-green-600');
+                } else {
+                    messageBox.classList.add('bg-red-600');
+                }
+                
+                // Animate in
+                messageBox.classList.remove('opacity-0', 'translate-x-10');
+                
+                // Hide after 3 seconds
+                setTimeout(() => {
+                    messageBox.classList.add('opacity-0', 'translate-x-10');
+                }, 3000);
+            }
+
+            /**
+             * Toggles the visibility of the modal.
+             * @param {boolean} show - True to show, false to hide.
+             */
+            function toggleModal(show) {
+                if (show) {
+                    modal.classList.remove('hidden');
+                } else {
+                    modal.classList.add('hidden');
+                }
+            }
+            
+            /**
+             * Resets the form and prepares it for adding a new book.
+             */
+            function showAddModal() {
+                bookForm.reset();
+                bookIdInput.value = '';
+                modalTitle.textContent = 'Add New Book';
+                toggleModal(true);
+            }
+            
+            /**
+             * Populates the form with existing book data for editing.
+             * @param {string} id - The ID of the book to edit.
+             */
+            function showEditModal(id) {
+                const book = books.find(b => b.id === id);
+                if (!book) return;
+
+                bookIdInput.value = book.id;
+                titleInput.value = book.title;
+                authorInput.value = book.author;
+                isbnInput.value = book.isbn;
+                yearInput.value = book.year;
+                statusInput.value = book.status;
+                
+                modalTitle.textContent = 'Edit Book';
+                toggleModal(true);
+            }
+
+            /**
+             * Handles form submission for both adding (Create) and updating (Update).
+             * @param {Event} e - The form submit event.
+             */
+            function handleFormSubmit(e) {
+                e.preventDefault();
+                
+                const id = bookIdInput.value;
+                const bookData = {
+                    title: titleInput.value,
+                    author: authorInput.value,
+                    isbn: isbnInput.value,
+                    year: parseInt(yearInput.value, 10),
+                    status: statusInput.value,
+                };
+
+                if (id) {
+                    // --- UPDATE (U) ---
+                    const index = books.findIndex(b => b.id === id);
+                    if (index !== -1) {
+                        books[index] = { ...books[index], ...bookData };
+                        showMessage('Book updated successfully!', 'success');
+                    }
+                } else {
+                    // --- CREATE (C) ---
+                    bookData.id = new Date().getTime().toString(); // Simple unique ID
+                    books.push(bookData);
+                    showMessage('Book added successfully!', 'success');
+                }
+
+                renderBooks();
+                toggleModal(false);
+            }
+
+            /**
+             * Deletes a book from the list.
+             * @param {string} id - The ID of the book to delete.
+             */
+            function deleteBook(id) {
+                // This replaces the native `confirm()` which is often blocked
+                // For a real app, you'd build a custom confirmation modal
+                // For this example, we'll just delete directly.
+                books = books.filter(b => b.id !== id);
+                renderBooks();
+                showMessage('Book deleted.', 'error');
+            }
+            
+            // --- EVENT LISTENERS ---
+
+            // Search and filter listeners
+            searchInput.addEventListener('input', renderBooks);
+            statusFilter.addEventListener('change', renderBooks);
+
+            // Modal open/close listeners
+            addBookBtn.addEventListener('click', showAddModal);
+            closeModalBtn.addEventListener('click', () => toggleModal(false));
+            cancelModalBtn.addEventListener('click', () => toggleModal(false));
+            modal.addEventListener('click', (e) => {
+                // Close modal if clicking on the backdrop
+                if (e.target === modal) {
+                    toggleModal(false);
+                }
+            });
+
+            // Form submit listener
+            bookForm.addEventListener('submit', handleFormSubmit);
+
+            // Event delegation for Edit and Delete buttons
+            bookList.addEventListener('click', (e) => {
+                const editBtn = e.target.closest('.edit-btn');
+                const deleteBtn = e.target.closest('.delete-btn');
+
+                if (editBtn) {
+                    const id = editBtn.dataset.id;
+                    showEditModal(id);
+                } else if (deleteBtn) {
+                    const id = deleteBtn.dataset.id;
+                    // You would add a custom confirmation modal here
+                    deleteBook(id);
+                }
+            });
+
+            // --- INITIAL RENDER ---
+            renderBooks();
+        });
+    </script>
+</body>
+</html>
+
